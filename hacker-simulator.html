@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>UniMatrix // Hacker Simulator v2.1</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --green:#00ff41; --green-dim:#00b32c; --green-dark:#003d0d;
+  --green-glow:rgba(0,255,65,.15); --red:#ff3131; --yellow:#ffd700;
+  --cyan:#00f5ff; --orange:#ff8c00; --bg:#020b04;
+  --panel-bg:rgba(0,18,5,.96); --border:rgba(0,255,65,.28);
+  --topbar-h:42px; --statusbar-h:30px; --nav-h:54px; --input-h:48px;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;width:100%;overflow:hidden;background:var(--bg);color:var(--green);font-family:'Share Tech Mono',monospace}
+body{cursor:crosshair}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.07) 2px,rgba(0,0,0,.07) 4px);pointer-events:none;z-index:9999}
+body::after{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%);pointer-events:none;z-index:9998}
+
+@keyframes flicker{0%,100%{opacity:1}92%{opacity:1}93%{opacity:.85}94%{opacity:1}97%{opacity:.9}}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes glitch{0%,100%{transform:translate(0)}20%{transform:translate(-2px,1px)}40%{transform:translate(2px,-1px)}60%{transform:translate(-1px,2px)}80%{transform:translate(1px,-1px)}}
+@keyframes slideIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes matrix-rain{0%{transform:translateY(-100%);opacity:1}100%{transform:translateY(100vh);opacity:0}}
+
+/* ── MATRIX BG ── */
+#matrix-bg{position:fixed;inset:0;overflow:hidden;z-index:0;opacity:.07;pointer-events:none}
+.matrix-col{position:absolute;top:0;font-size:13px;line-height:1.2;color:var(--green);animation:matrix-rain linear infinite;writing-mode:vertical-rl;letter-spacing:2px;white-space:nowrap}
+
+/* ── SPLASH ── */
+#splash{position:fixed;inset:0;background:var(--bg);z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(10px,3vh,22px);padding:20px;text-align:center}
+#splash-ascii{font-size:clamp(4.5px,1.4vw,11px);color:var(--green);text-shadow:0 0 10px var(--green);line-height:1.3;animation:glitch 4s infinite;max-width:100%;overflow:hidden}
+#splash-ascii-mobile{display:none;font-family:'Orbitron',monospace;font-size:clamp(22px,8vw,38px);font-weight:900;color:var(--green);text-shadow:0 0 22px var(--green);letter-spacing:4px;animation:glitch 4s infinite}
+#splash-sub{font-family:'Orbitron',monospace;font-size:clamp(9px,2.2vw,13px);color:var(--green-dim);letter-spacing:clamp(2px,.8vw,5px)}
+#splash-load{width:min(320px,90vw)}
+#splash-load-bar{height:2px;background:var(--green-dark);overflow:hidden;margin-top:6px}
+#splash-load-fill{height:100%;background:var(--green);box-shadow:0 0 10px var(--green);width:0%;transition:width .1s}
+#splash-load-label{font-size:clamp(9px,2vw,11px);color:var(--green-dim);text-align:center;margin-top:6px}
+#splash-enter{font-family:'Orbitron',monospace;font-size:clamp(10px,3vw,12px);color:var(--green);letter-spacing:clamp(2px,1vw,4px);animation:pulse 1.5s infinite;cursor:pointer;border:1px solid var(--green);padding:clamp(8px,2vh,12px) clamp(18px,4vw,30px);display:none;background:transparent;min-height:44px;min-width:140px}
+#splash-enter:hover{background:var(--green-glow);box-shadow:0 0 20px rgba(0,255,65,.4)}
+
+/* ── APP SHELL ── */
+#app{position:relative;z-index:1;width:100vw;height:100%;display:flex;flex-direction:column;animation:flicker 8s infinite}
+
+/* ── TOPBAR ── */
+#topbar{display:flex;align-items:center;padding:0 12px;height:var(--topbar-h);border-bottom:1px solid var(--border);background:rgba(0,8,2,.97);flex-shrink:0;gap:10px;overflow:hidden}
+#logo{font-family:'Orbitron',monospace;font-size:clamp(10px,2.5vw,14px);font-weight:900;color:var(--green);text-shadow:0 0 10px var(--green);letter-spacing:clamp(1px,.5vw,3px);flex-shrink:0}
+.tb-stat{font-size:clamp(9px,1.8vw,11px);color:var(--green-dim);display:flex;align-items:center;gap:4px;flex-shrink:0}
+.tb-stat .val{color:var(--green);font-weight:bold}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 1.5s infinite;flex-shrink:0}
+.dot.red{background:var(--red)}.dot.yellow{background:var(--yellow)}
+.spacer{flex:1}
+#topbar-right{display:flex;align-items:center;gap:10px;font-size:clamp(9px,1.8vw,11px);flex-shrink:0}
+#clock{color:var(--cyan);font-weight:bold;font-size:clamp(9px,2vw,12px)}
+.hide-sm{display:flex}
+
+/* ── MAIN ── */
+#main{display:flex;flex:1;overflow:hidden;position:relative}
+
+/* ── SIDE PANELS ── */
+.side-panel{flex-shrink:0;display:flex;flex-direction:column;background:var(--panel-bg);overflow-y:auto;overflow-x:hidden}
+.side-panel::-webkit-scrollbar{width:3px}
+.side-panel::-webkit-scrollbar-thumb{background:var(--green-dark);border-radius:2px}
+#left-panel{width:210px;border-right:1px solid var(--border)}
+#right-panel{width:192px;border-left:1px solid var(--border)}
+
+.panel-title{font-family:'Orbitron',monospace;font-size:9px;letter-spacing:3px;color:var(--green-dim);padding:8px 12px 6px;border-bottom:1px solid var(--border);text-transform:uppercase;flex-shrink:0}
+
+/* ── MISSIONS ── */
+.mission-card{padding:9px 12px;border-bottom:1px solid rgba(0,255,65,.1);cursor:pointer;transition:all .2s;position:relative;min-height:52px}
+.mission-card:hover,.mission-card.active{background:var(--green-glow);border-left:3px solid var(--green)}
+.mission-card .m-name{font-size:11px;font-weight:bold;color:var(--green);margin-bottom:2px}
+.mission-card .m-ip{font-size:10px;color:var(--green-dim);margin-bottom:3px}
+.mission-card .m-diff{font-size:9px;padding:1px 5px;border-radius:2px;display:inline-block}
+.mission-card .m-pts{position:absolute;top:9px;right:10px;font-size:9px;color:var(--yellow)}
+.diff-easy{background:rgba(0,255,65,.2);color:var(--green);border:1px solid var(--green-dim)}
+.diff-med{background:rgba(255,215,0,.15);color:var(--yellow);border:1px solid var(--yellow)}
+.diff-hard{background:rgba(255,49,49,.15);color:var(--red);border:1px solid var(--red)}
+.diff-insane{background:rgba(0,245,255,.1);color:var(--cyan);border:1px solid var(--cyan)}
+
+/* ── SYS INFO ── */
+.sys-info{padding:8px 12px;border-bottom:1px solid rgba(0,255,65,.1)}
+.sys-row{display:flex;justify-content:space-between;font-size:10px;margin-bottom:3px}
+.sys-row .label{color:var(--green-dim)}.sys-row .value{color:var(--green)}
+.mini-bar-wrap{margin:3px 0}
+.mini-bar-label{display:flex;justify-content:space-between;font-size:9px;color:var(--green-dim);margin-bottom:2px}
+.mini-bar{height:4px;background:rgba(0,255,65,.1);border-radius:2px;overflow:hidden}
+.mini-bar-fill{height:100%;background:var(--green);box-shadow:0 0 6px var(--green);transition:width .5s}
+.mini-bar-fill.red{background:var(--red);box-shadow:0 0 6px var(--red)}
+.mini-bar-fill.yellow{background:var(--yellow);box-shadow:0 0 6px var(--yellow)}
+
+/* ── TERMINAL ── */
+#terminal-wrap{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative;min-width:0}
+#terminal-header{display:flex;align-items:center;padding:6px 12px;background:rgba(0,8,2,.97);border-bottom:1px solid var(--border);gap:6px;flex-shrink:0}
+.term-dot{width:9px;height:9px;border-radius:50%}
+.term-dot.red{background:#ff5f56}.term-dot.yellow{background:#ffbd2e}.term-dot.green{background:#27c93f}
+#terminal-title{flex:1;text-align:center;font-size:clamp(9px,2vw,11px);color:var(--green-dim);letter-spacing:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#terminal-body{flex:1;overflow-y:auto;overflow-x:hidden;padding:10px 14px;background:rgba(0,3,1,.98);scroll-behavior:smooth}
+#terminal-body::-webkit-scrollbar{width:3px}
+#terminal-body::-webkit-scrollbar-thumb{background:var(--green-dim);border-radius:2px}
+
+.t-line{font-size:clamp(10px,2.2vw,12px);line-height:1.7;animation:slideIn .1s ease-out;word-break:break-all}
+.t-line.cmd{color:var(--green)}.t-line.out{color:#aaffaa}.t-line.info{color:var(--cyan)}
+.t-line.warn{color:var(--yellow)}.t-line.err{color:var(--red)}.t-line.success{color:#00ff88;font-weight:bold}
+.t-line.dim{color:#3a7a3a}.t-line.blank{margin:3px 0}
+.t-line.section{color:var(--green);font-family:'Orbitron',monospace;font-size:clamp(8px,1.8vw,10px);letter-spacing:2px;border-bottom:1px solid rgba(0,255,65,.2);margin:6px 0 3px;padding-bottom:2px}
+.user{color:var(--cyan)}.at{color:var(--green-dim)}.host{color:var(--green)}.path{color:var(--yellow)}.dollar{color:var(--green)}
+
+.t-progress{margin:3px 0;font-size:clamp(10px,2.2vw,12px)}
+.t-progress-bar{display:inline-block;background:rgba(0,255,65,.1);border:1px solid var(--green-dim);width:clamp(100px,28vw,200px);height:11px;vertical-align:middle;position:relative;overflow:hidden;margin-right:6px}
+.t-progress-fill{height:100%;background:var(--green);box-shadow:0 0 8px var(--green);transition:width .3s}
+
+/* Terminal input */
+#terminal-input-wrap{display:flex;align-items:center;padding:0 12px;height:var(--input-h);border-top:1px solid var(--border);background:rgba(0,8,2,.97);flex-shrink:0;gap:6px}
+#input-prompt{font-size:clamp(9px,2vw,12px);white-space:nowrap;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;max-width:46%}
+#cmd-input{flex:1;background:transparent;border:none;outline:none;color:var(--green);font-family:'Share Tech Mono',monospace;font-size:clamp(10px,2.2vw,12px);caret-color:var(--green);min-width:0}
+
+/* ── RIGHT PANEL ── */
+#score-wrap{padding:10px 12px;border-bottom:1px solid var(--border);text-align:center}
+#score-val{font-family:'Orbitron',monospace;font-size:clamp(20px,4vw,26px);color:var(--yellow);text-shadow:0 0 15px var(--yellow)}
+#score-label{font-size:9px;color:var(--green-dim);letter-spacing:2px;margin-top:1px}
+
+#controls{padding:8px 10px;display:flex;flex-direction:column;gap:5px;border-bottom:1px solid var(--border)}
+.ctrl-btn{padding:0 8px;height:36px;background:transparent;border:1px solid var(--green-dim);color:var(--green);font-family:'Share Tech Mono',monospace;font-size:clamp(9px,1.8vw,10px);cursor:pointer;text-align:center;letter-spacing:.8px;transition:all .2s;position:relative;overflow:hidden;white-space:nowrap}
+.ctrl-btn::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:var(--green-glow);transition:left .2s}
+.ctrl-btn:hover::before{left:0}
+.ctrl-btn:hover{border-color:var(--green);box-shadow:0 0 10px rgba(0,255,65,.3);text-shadow:0 0 8px var(--green)}
+.ctrl-btn:disabled{opacity:.3;cursor:not-allowed}
+.ctrl-btn.danger{border-color:var(--red);color:var(--red)}
+.ctrl-btn.danger:hover{box-shadow:0 0 10px rgba(255,49,49,.3)}
+
+.phase-item{padding:7px 12px;border-bottom:1px solid rgba(0,255,65,.1);display:flex;align-items:center;gap:7px;font-size:10px}
+.phase-icon{font-size:12px;flex-shrink:0}.phase-name{flex:1;color:var(--green-dim)}
+.phase-status{font-size:9px;padding:1px 5px;border-radius:2px;flex-shrink:0}
+.ps-pending{color:var(--green-dim);border:1px solid rgba(0,255,65,.2)}
+.ps-active{color:var(--yellow);border:1px solid var(--yellow);animation:pulse 1s infinite}
+.ps-done{color:var(--green);border:1px solid var(--green)}
+.ps-fail{color:var(--red);border:1px solid var(--red)}
+
+.found-item{padding:6px 12px;border-bottom:1px solid rgba(0,255,65,.08);font-size:10px;animation:fadeIn .3s ease}
+.found-item .fi-label{color:var(--green-dim);font-size:9px;margin-bottom:2px}
+.found-item .fi-val{color:var(--green);word-break:break-all}
+.found-item .fi-val.cred{color:var(--yellow)}.found-item .fi-val.vuln{color:var(--red)}.found-item .fi-val.flag{color:var(--cyan);font-weight:bold;text-shadow:0 0 8px var(--cyan)}
+
+/* ── STATUS BAR ── */
+#statusbar{display:flex;align-items:center;padding:0 12px;height:var(--statusbar-h);border-top:1px solid var(--border);background:rgba(0,8,2,.97);flex-shrink:0;gap:10px;font-size:10px;overflow:hidden}
+.sb-item{color:var(--green-dim);display:flex;gap:3px;white-space:nowrap;flex-shrink:0}
+.sb-item .v{color:var(--green)}.sb-sep{color:rgba(0,255,65,.2)}
+
+/* ── NOTIFICATION ── */
+#notification{position:fixed;top:clamp(46px,8vh,58px);right:10px;padding:8px 14px;font-size:clamp(10px,2.5vw,11px);border-radius:2px;z-index:9997;opacity:0;transition:opacity .3s;pointer-events:none;max-width:calc(100vw - 20px)}
+#notification.show{opacity:1}
+#notification.success{background:rgba(0,255,65,.1);border:1px solid var(--green);color:var(--green)}
+#notification.warn{background:rgba(255,215,0,.1);border:1px solid var(--yellow);color:var(--yellow)}
+#notification.err{background:rgba(255,49,49,.1);border:1px solid var(--red);color:var(--red)}
+
+/* ── MOBILE QUICK ACTIONS ── */
+#quick-actions{display:none;padding:6px 10px;background:rgba(0,8,2,.97);border-top:1px solid var(--border);gap:5px;flex-wrap:wrap;flex-shrink:0}
+.qa-btn{flex:1;min-width:70px;padding:0 4px;height:36px;background:transparent;border:1px solid var(--green-dim);color:var(--green);font-family:'Share Tech Mono',monospace;font-size:clamp(8px,2.2vw,9px);cursor:pointer;letter-spacing:.4px;transition:all .15s;white-space:nowrap}
+.qa-btn:disabled{opacity:.3;cursor:not-allowed}
+.qa-btn.danger{border-color:var(--red);color:var(--red)}
+.qa-btn:not(:disabled):hover{background:var(--green-glow);border-color:var(--green)}
+
+/* ── MOBILE NAV ── */
+#mobile-nav{display:none;position:fixed;bottom:0;left:0;right:0;height:var(--nav-h);background:rgba(0,8,2,.98);border-top:1px solid var(--border);z-index:500;flex-direction:row;justify-content:space-around;align-items:stretch}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;border:none;background:transparent;color:var(--green-dim);font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:1px;border-left:1px solid var(--border);transition:all .2s;padding:0}
+.nav-btn:first-child{border-left:none}
+.nav-btn.active,.nav-btn:hover{color:var(--green);background:var(--green-glow)}
+.nav-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
+
+/* ── DRAWER PANELS (mobile) ── */
+#overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:400}
+#overlay.show{display:block}
+.panel-drawer{position:fixed;top:var(--topbar-h);bottom:var(--nav-h);width:80vw;max-width:290px;z-index:450;display:flex;flex-direction:column;transform:translateX(-100%);transition:transform .25s ease;background:var(--panel-bg);border-right:1px solid var(--border);overflow-y:auto}
+.panel-drawer::-webkit-scrollbar{width:3px}
+.panel-drawer::-webkit-scrollbar-thumb{background:var(--green-dark)}
+.panel-drawer.right-drawer{left:auto;right:0;transform:translateX(100%);border-right:none;border-left:1px solid var(--border)}
+.panel-drawer.open{transform:translateX(0)}
+
+/* ── TABLET ── */
+@media(max-width:960px){
+  #left-panel{width:175px}
+  #right-panel{width:168px}
+  .hide-sm{display:none!important}
+}
+
+/* ── MOBILE ── */
+@media(max-width:640px){
+  :root{--topbar-h:40px;--statusbar-h:26px;--nav-h:54px;--input-h:46px}
+  body{cursor:default}
+  #left-panel,#right-panel{display:none}
+  #mobile-nav{display:flex}
+  #quick-actions{display:flex}
+  #main{padding-bottom:var(--nav-h)}
+  #statusbar{display:none}
+  #splash-ascii{display:none}
+  #splash-ascii-mobile{display:block}
+  .hide-sm{display:none!important}
+  #terminal-body{padding:8px 10px}
+  #input-prompt{max-width:40%}
+}
+
+/* ── LANDSCAPE PHONE ── */
+@media(max-width:812px) and (orientation:landscape){
+  :root{--topbar-h:34px;--nav-h:44px;--input-h:38px}
+  #quick-actions{padding:4px 8px;gap:4px}
+  .qa-btn{height:30px}
+  .t-line{font-size:10px;line-height:1.4}
+  #splash-ascii{font-size:clamp(3px,1.1vh,7px)}
+}
+
+/* ── LARGE SCREENS ── */
+@media(min-width:1400px){#left-panel{width:235px}#right-panel{width:215px}}
+@media(min-width:1800px){#left-panel{width:265px}#right-panel{width:245px}.t-line{font-size:13px}}
+
+/* ── TOUCH ── */
+@media(hover:none){
+  .ctrl-btn{min-height:40px}.mission-card{min-height:54px}
+  .ctrl-btn::before{display:none}
+  #cmd-input{font-size:16px} /* prevent iOS zoom */
+}
+</style>
+</head>
+<body>
+
+<div id="matrix-bg"></div>
+
+<!-- SPLASH -->
+<div id="splash">
+  <pre id="splash-ascii">
+██╗   ██╗███╗   ██╗██╗███╗   ███╗ █████╗ ████████╗██████╗ ██╗██╗  ██╗
+██║   ██║████╗  ██║██║████╗ ████║██╔══██╗╚══██╔══╝██╔══██╗██║╚██╗██╔╝
+██║   ██║██╔██╗ ██║██║██╔████╔██║███████║   ██║   ██████╔╝██║ ╚███╔╝
+██║   ██║██║╚██╗██║██║██║╚██╔╝██║██╔══██║   ██║   ██╔══██╗██║ ██╔██╗
+╚██████╔╝██║ ╚████║██║██║ ╚═╝ ██║██║  ██║   ██║   ██║  ██║██║██╔╝ ██╗
+ ╚═════╝ ╚═╝  ╚═══╝╚═╝╚═╝     ╚═╝╚═╝  ╚═╝   ╚═╝   ╚═╝  ╚═╝╚═╝╚═╝  ╚═╝</pre>
+  <div id="splash-ascii-mobile">UNIMATRIX</div>
+  <div id="splash-sub">HACKER SIMULATOR // v2.1</div>
+  <div id="splash-load">
+    <div id="splash-load-bar"><div id="splash-load-fill"></div></div>
+    <div id="splash-load-label">INITIALIZING SYSTEMS...</div>
+  </div>
+  <button id="splash-enter" onclick="enterApp()">[ ENTER SYSTEM ]</button>
+</div>
+
+<div id="notification"></div>
+<div id="overlay" onclick="closeMobilePanel()"></div>
+
+<!-- LEFT DRAWER -->
+<div class="panel-drawer" id="left-drawer">
+  <div class="panel-title">// MISSIONS</div>
+  <div id="mission-list-d"></div>
+  <div class="panel-title" style="margin-top:4px">// SYSTEM</div>
+  <div class="sys-info">
+    <div class="sys-row"><span class="label">OS</span><span class="value">Kali 2025.1</span></div>
+    <div class="sys-row"><span class="label">USER</span><span class="value">root</span></div>
+    <div class="sys-row"><span class="label">ARCH</span><span class="value">x86_64</span></div>
+  </div>
+  <div class="sys-info">
+    <div class="mini-bar-wrap"><div class="mini-bar-label"><span>CPU</span><span id="cpu-val2">--</span></div><div class="mini-bar"><div class="mini-bar-fill" id="cpu-bar2"></div></div></div>
+    <div class="mini-bar-wrap"><div class="mini-bar-label"><span>RAM</span><span id="ram-val2">--</span></div><div class="mini-bar"><div class="mini-bar-fill yellow" id="ram-bar2"></div></div></div>
+  </div>
+</div>
+
+<!-- RIGHT DRAWER -->
+<div class="panel-drawer right-drawer" id="right-drawer">
+  <div style="padding:10px 12px;border-bottom:1px solid var(--border);text-align:center">
+    <div id="score-val2" style="font-family:'Orbitron',monospace;font-size:24px;color:var(--yellow);text-shadow:0 0 15px var(--yellow)">0</div>
+    <div style="font-size:9px;color:var(--green-dim);letter-spacing:2px;margin-top:1px">// POINTS</div>
+  </div>
+  <div class="panel-title">// PHASES</div>
+  <div class="phase-item"><div class="phase-icon">🔍</div><div class="phase-name">RECON</div><div class="phase-status ps-pending" id="dphs-recon">PENDING</div></div>
+  <div class="phase-item"><div class="phase-icon">📋</div><div class="phase-name">ENUM</div><div class="phase-status ps-pending" id="dphs-enum">PENDING</div></div>
+  <div class="phase-item"><div class="phase-icon">⚡</div><div class="phase-name">EXPLOIT</div><div class="phase-status ps-pending" id="dphs-exploit">PENDING</div></div>
+  <div class="phase-item"><div class="phase-icon">▲</div><div class="phase-name">PRIVESC</div><div class="phase-status ps-pending" id="dphs-priv">PENDING</div></div>
+  <div class="phase-item"><div class="phase-icon">⚑</div><div class="phase-name">FLAGS</div><div class="phase-status ps-pending" id="dphs-flag">PENDING</div></div>
+  <div class="panel-title">// LOOT</div>
+  <div id="loot-list-d"></div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <div id="logo">UNIMATRIX</div>
+    <div class="tb-stat hide-sm"><div class="dot"></div>&nbsp;VPN <span class="val" id="vpn-ip">10.10.14.23</span></div>
+    <div class="tb-stat hide-sm"><div class="dot yellow"></div>&nbsp;<span class="val" id="ping-val">42ms</span></div>
+    <div class="tb-stat hide-sm"><div class="dot red"></div>&nbsp;<span class="val" id="active-session">0</span>&nbsp;SHELL(S)</div>
+    <div class="spacer"></div>
+    <div style="font-size:clamp(9px,2vw,11px);color:var(--red)" class="hide-sm">⚠ THREAT: MED</div>
+    <div class="tb-stat hide-sm">PKT:<span class="val" id="pkt-count">0</span></div>
+    <div id="clock">--:--:--</div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+    <!-- LEFT PANEL (desktop) -->
+    <div class="side-panel" id="left-panel">
+      <div class="panel-title">// MISSIONS</div>
+      <div id="mission-list"></div>
+      <div class="panel-title" style="margin-top:4px">// SYSTEM</div>
+      <div class="sys-info">
+        <div class="sys-row"><span class="label">OS</span><span class="value">Kali 2025.1</span></div>
+        <div class="sys-row"><span class="label">KERNEL</span><span class="value">6.6.0-kali</span></div>
+        <div class="sys-row"><span class="label">ARCH</span><span class="value">x86_64</span></div>
+        <div class="sys-row"><span class="label">USER</span><span class="value">root</span></div>
+      </div>
+      <div class="sys-info">
+        <div class="mini-bar-wrap"><div class="mini-bar-label"><span>CPU</span><span id="cpu-val">--</span></div><div class="mini-bar"><div class="mini-bar-fill" id="cpu-bar"></div></div></div>
+        <div class="mini-bar-wrap"><div class="mini-bar-label"><span>RAM</span><span id="ram-val">--</span></div><div class="mini-bar"><div class="mini-bar-fill yellow" id="ram-bar"></div></div></div>
+        <div class="mini-bar-wrap"><div class="mini-bar-label"><span>NET</span><span id="net-val">--</span></div><div class="mini-bar"><div class="mini-bar-fill red" id="net-bar"></div></div></div>
+      </div>
+    </div>
+
+    <!-- TERMINAL -->
+    <div id="terminal-wrap">
+      <div id="terminal-header">
+        <div class="term-dot red"></div><div class="term-dot yellow"></div><div class="term-dot green"></div>
+        <div id="terminal-title">root@kali:~/htb/<span id="term-mission-name">---</span></div>
+      </div>
+      <div id="terminal-body"></div>
+
+      <!-- MOBILE QUICK ACTIONS -->
+      <div id="quick-actions">
+        <button class="qa-btn" id="qa-hack"    onclick="autoHack()">⚡ AUTO</button>
+        <button class="qa-btn" id="qa-recon"   onclick="runRecon()">🔍 RECON</button>
+        <button class="qa-btn" id="qa-exploit" onclick="runExploit()" disabled>💥 XPLOIT</button>
+        <button class="qa-btn" id="qa-priv"    onclick="runPrivesc()" disabled>▲ PRIV</button>
+        <button class="qa-btn" id="qa-flag"    onclick="captureFlags()" disabled>⚑ FLAG</button>
+        <button class="qa-btn danger"           onclick="resetAll()">↺ RST</button>
+      </div>
+
+      <div id="terminal-input-wrap">
+        <div id="input-prompt">
+          <span class="user">root</span><span class="at">@</span><span class="host">kali</span><span class="at">:</span><span class="path" id="cur-path">~/htb</span><span class="dollar">$&nbsp;</span>
+        </div>
+        <input id="cmd-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="type a command...">
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL (desktop) -->
+    <div class="side-panel" id="right-panel">
+      <div id="score-wrap">
+        <div id="score-val">0</div>
+        <div id="score-label">// POINTS</div>
+      </div>
+      <div id="controls">
+        <div class="panel-title" style="border:none;padding:0 0 4px">// ACTIONS</div>
+        <button class="ctrl-btn" onclick="autoHack()">► AUTO-HACK</button>
+        <button class="ctrl-btn" onclick="runRecon()">⊙ RECON SCAN</button>
+        <button class="ctrl-btn" id="btn-exploit" onclick="runExploit()" disabled>⚡ EXPLOIT</button>
+        <button class="ctrl-btn" id="btn-priv"    onclick="runPrivesc()" disabled>▲ PRIVESC</button>
+        <button class="ctrl-btn" id="btn-flag"    onclick="captureFlags()" disabled>⚑ CAPTURE FLAG</button>
+        <button class="ctrl-btn danger" onclick="clearTerminal()">✕ CLEAR</button>
+        <button class="ctrl-btn danger" onclick="resetAll()">↺ RESET</button>
+      </div>
+      <div class="panel-title">// PHASES</div>
+      <div class="phase-item"><div class="phase-icon">🔍</div><div class="phase-name">RECON</div><div class="phase-status ps-pending" id="phs-recon">PENDING</div></div>
+      <div class="phase-item"><div class="phase-icon">📋</div><div class="phase-name">ENUM</div><div class="phase-status ps-pending" id="phs-enum">PENDING</div></div>
+      <div class="phase-item"><div class="phase-icon">⚡</div><div class="phase-name">EXPLOIT</div><div class="phase-status ps-pending" id="phs-exploit">PENDING</div></div>
+      <div class="phase-item"><div class="phase-icon">▲</div><div class="phase-name">PRIVESC</div><div class="phase-status ps-pending" id="phs-priv">PENDING</div></div>
+      <div class="phase-item"><div class="phase-icon">⚑</div><div class="phase-name">FLAGS</div><div class="phase-status ps-pending" id="phs-flag">PENDING</div></div>
+      <div class="panel-title">// LOOT</div>
+      <div id="loot-list"></div>
+    </div>
+  </div>
+
+  <!-- STATUSBAR -->
+  <div id="statusbar">
+    <div class="sb-item">MISSION:<span class="v" id="sb-mission">---</span></div>
+    <div class="sb-sep">|</div>
+    <div class="sb-item">TARGET:<span class="v" id="sb-ip">---</span></div>
+    <div class="sb-sep">|</div>
+    <div class="sb-item">STATUS:<span class="v" id="sb-status">IDLE</span></div>
+    <div class="sb-sep">|</div>
+    <div class="sb-item">SHELLS:<span class="v" id="sb-shells">0</span></div>
+    <div class="sb-sep">|</div>
+    <div class="sb-item">CREDS:<span class="v" id="sb-creds">0</span></div>
+    <div class="sb-sep">|</div>
+    <div class="sb-item">SESSION:<span class="v" id="sb-session">---</span></div>
+  </div>
+</div>
+
+<!-- MOBILE BOTTOM NAV -->
+<div id="mobile-nav">
+  <button class="nav-btn" id="nav-missions" onclick="toggleDrawer('left')">
+    <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+    MISSIONS
+  </button>
+  <button class="nav-btn active" id="nav-terminal" onclick="focusTerminal()">
+    <svg viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+    TERMINAL
+  </button>
+  <button class="nav-btn" id="nav-status" onclick="toggleDrawer('right')">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+    STATUS
+  </button>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────
+const MISSIONS=[
+  {name:'LAME',ip:'10.10.10.3',os:'Linux',pts:20,
+   services:[{port:21,service:'ftp',version:'vsftpd 2.3.4'},{port:22,service:'ssh',version:'OpenSSH 4.7p1'},{port:139,service:'netbios-ssn',version:'Samba smbd 3.X'},{port:445,service:'microsoft-ds',version:'Samba smbd 3.0.20'}],
+   vuln:'CVE-2007-2447 (Samba username map script)',cve:'CVE-2007-2447',exploit:'exploit/multi/samba/usermap_script',
+   user:'daemon',root:'root',userFlag:'c8fce98c-3e1d-4d7d-a2db-1e7f63a9e9a0',rootFlag:'f2a8c3b9-7e1a-4f6d-8b2e-9c3a7d1e5f0b',privEscMethod:'Direct root shell via exploit'},
+  {name:'BLUE',ip:'10.10.10.40',os:'Windows 7 SP1',pts:30,
+   services:[{port:135,service:'msrpc',version:'Microsoft Windows RPC'},{port:139,service:'netbios-ssn',version:'Microsoft netbios-ssn'},{port:445,service:'microsoft-ds',version:'Windows 7 Ultimate 7601'}],
+   vuln:'MS17-010 (EternalBlue SMB RCE)',cve:'CVE-2017-0144',exploit:'exploit/windows/smb/ms17_010_eternalblue',
+   user:'haris',root:'NT AUTHORITY\\SYSTEM',userFlag:'4fba05d4-89e3-48c4-8da3-3a0c2b1d7e92',rootFlag:'ff548eb7-1221-4001-a452-f9d85a55e5b1',privEscMethod:'EternalBlue → SYSTEM directly'},
+  {name:'FOREST',ip:'10.10.10.161',os:'Windows Server 2016',pts:40,
+   services:[{port:53,service:'domain',version:'Simple DNS Plus'},{port:88,service:'kerberos',version:'Kerberos'},{port:389,service:'ldap',version:'Active Directory LDAP'},{port:445,service:'smb',version:'Windows Server 2016'},{port:5985,service:'wsman',version:'WinRM'}],
+   vuln:'AS-REP Roasting → DCSync → Pass-the-Hash',cve:'AS-REP / DCSync / WriteDACL',exploit:'impacket-GetNPUsers / secretsdump',
+   user:'svc-alfresco',root:'Administrator',userFlag:'31d6cfe0-d16a-3193-c000-000000000001',rootFlag:'e9b78c5d-a2f1-4c9a-b7e3-1d2f4a6c8e0d',privEscMethod:'WriteDACL → DCSync → Pass-the-Hash'},
+  {name:'ACTIVE',ip:'10.10.10.100',os:'Windows Server 2008',pts:50,
+   services:[{port:53,service:'domain',version:'Microsoft DNS 6.1'},{port:88,service:'kerberos',version:'Kerberos'},{port:445,service:'smb',version:'Windows Server 2008 R2'}],
+   vuln:'GPP Password → Kerberoasting → Admin',cve:'MS14-025 (GPP Credentials)',exploit:'impacket-GetUserSPNs / Kerberoasting',
+   user:'SVC_TGS',root:'Administrator',userFlag:'b5a7c0e2-f8d3-4a9b-c1e6-7d2f3a5b8c0e',rootFlag:'a1b2c3d4-e5f6-7890-abcd-ef1234567890',privEscMethod:'Kerberoast Admin hash → crack → login'},
+  {name:'BLACKFIELD',ip:'10.10.10.192',os:'Windows Server 2019',pts:60,
+   services:[{port:53,service:'domain',version:''},{port:88,service:'kerberos',version:'Kerberos'},{port:389,service:'ldap',version:'Active Directory'},{port:445,service:'smb',version:'Windows Server 2019'}],
+   vuln:'AS-REP Roast → SeBackupPrivilege → NTDS dump',cve:'SeBackupPrivilege Abuse',exploit:'GetNPUsers + evil-winrm + ntdsutil',
+   user:'audit2020',root:'Administrator',userFlag:'e9c7a1f2-3d8b-4e6a-9c0d-1f2e3a4b5c6d',rootFlag:'deadbeef-cafe-1234-5678-abcdef012345',privEscMethod:'SeBackupPrivilege → diskshadow → ntds.dit'},
+  {name:'MONTEVERDE',ip:'10.10.10.172',os:'Windows Server 2019 AD',pts:70,
+   services:[{port:53,service:'domain',version:''},{port:88,service:'kerberos',version:'Kerberos'},{port:389,service:'ldap',version:'Active Directory'},{port:445,service:'smb',version:'Windows Server 2019'},{port:5985,service:'wsman',version:'WinRM 2.0'}],
+   vuln:'Password Spray → Azure AD Connect → Domain Admin',cve:'Azure AD Connect creds extraction',exploit:'enum4linux + spraying + AdSyncQuery',
+   user:'mhope',root:'Administrator',userFlag:'f7e2a3c1-8b4d-5e9f-0a2c-3d4e5f6a7b8c',rootFlag:'1a2b3c4d-5e6f-7890-abcd-ef0123456789',privEscMethod:'Azure AD Connect DB → cleartext creds → DA'},
+];
+
+// ── STATE ────────────────────────────────────────────────────
+const S={missionIdx:0,reconDone:false,exploitDone:false,privescDone:false,flagsDone:false,score:0,shells:0,creds:0,running:false};
+
+// ── MOBILE DRAWER ────────────────────────────────────────────
+function toggleDrawer(side){
+  const ld=document.getElementById('left-drawer'),rd=document.getElementById('right-drawer'),ov=document.getElementById('overlay');
+  const nm=document.getElementById('nav-missions'),nt=document.getElementById('nav-terminal'),ns=document.getElementById('nav-status');
+  if(side==='left'){
+    const open=ld.classList.contains('open');
+    rd.classList.remove('open'); ld.classList.toggle('open',!open);
+    ov.classList.toggle('show',!open);
+    nm.classList.toggle('active',!open); nt.classList.toggle('active',open); ns.classList.remove('active');
+  }else{
+    const open=rd.classList.contains('open');
+    ld.classList.remove('open'); rd.classList.toggle('open',!open);
+    ov.classList.toggle('show',!open);
+    ns.classList.toggle('active',!open); nt.classList.toggle('active',open); nm.classList.remove('active');
+  }
+}
+function closeMobilePanel(){
+  ['left-drawer','right-drawer'].forEach(id=>document.getElementById(id).classList.remove('open'));
+  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('nav-terminal').classList.add('active');
+  document.getElementById('nav-missions').classList.remove('active');
+  document.getElementById('nav-status').classList.remove('active');
+}
+function focusTerminal(){
+  closeMobilePanel();
+  document.getElementById('cmd-input').focus();
+}
+
+// ── MATRIX RAIN ──────────────────────────────────────────────
+function initMatrixRain(){
+  const bg=document.getElementById('matrix-bg');
+  const chars='01アイウエオカキクケコサシスセソタチツテト';
+  const cols=Math.min(Math.floor(window.innerWidth/18),90);
+  for(let i=0;i<cols;i++){
+    const c=document.createElement('div'); c.className='matrix-col';
+    c.style.left=(i*18)+'px';
+    c.style.animationDuration=(Math.random()*8+4)+'s';
+    c.style.animationDelay=(Math.random()*6)+'s';
+    c.style.fontSize=(Math.random()*3+10)+'px';
+    let s=''; for(let j=0;j<40;j++) s+=chars[Math.floor(Math.random()*chars.length)]+'\n';
+    c.textContent=s; bg.appendChild(c);
+  }
+}
+
+// ── SPLASH ───────────────────────────────────────────────────
+function runSplash(){
+  const fill=document.getElementById('splash-load-fill'),label=document.getElementById('splash-load-label'),enter=document.getElementById('splash-enter');
+  const msgs=['LOADING EXPLOIT MODULES...','INITIALIZING VPN TUNNEL...','CONNECTING TO HTB NETWORK...','LOADING WORDLISTS...','STARTING LISTENERS...','SYSTEM READY'];
+  let pct=0,mi=0;
+  const iv=setInterval(()=>{
+    pct+=Math.random()*8+2; if(pct>100)pct=100;
+    fill.style.width=pct+'%';
+    if(mi<msgs.length&&pct>(mi+1)*16) label.textContent=msgs[mi++];
+    if(pct>=100){clearInterval(iv);label.textContent='▌ SYSTEM READY ▌';enter.style.display='block';}
+  },80);
+}
+function enterApp(){
+  const sp=document.getElementById('splash');
+  sp.style.transition='opacity 0.4s'; sp.style.opacity='0';
+  setTimeout(()=>sp.style.display='none',400);
+  initApp();
+}
+
+// ── CLOCK & STATS ─────────────────────────────────────────────
+function startClock(){
+  setInterval(()=>{
+    document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-GB');
+    const cpu=Math.floor(S.running?Math.random()*50+40:Math.random()*20+5);
+    const ram=Math.floor(Math.random()*20+55);
+    const net=Math.floor(S.running?Math.random()*60+30:Math.random()*10);
+    [['cpu-val',cpu+'%'],['cpu-val2',cpu+'%'],['ram-val',ram+'%'],['ram-val2',ram+'%'],['net-val',net+'%']].forEach(([id,v])=>{const el=document.getElementById(id);if(el)el.textContent=v;});
+    [['cpu-bar',cpu],['cpu-bar2',cpu],['ram-bar',ram],['ram-bar2',ram],['net-bar',net]].forEach(([id,v])=>{const el=document.getElementById(id);if(el)el.style.width=v+'%';});
+    if(S.running){const el=document.getElementById('pkt-count');if(el){const cur=parseInt(el.textContent.replace(/,/g,''))||0;el.textContent=(cur+Math.floor(Math.random()*200+50)).toLocaleString();}}
+    const pe=document.getElementById('ping-val'); if(pe)pe.textContent=Math.floor(Math.random()*20+35)+'ms';
+  },1000);
+}
+
+// ── TERMINAL HELPERS ──────────────────────────────────────────
+const tb=()=>document.getElementById('terminal-body');
+function print(text,cls='out',delay=0){
+  return new Promise(resolve=>{
+    setTimeout(()=>{
+      const d=document.createElement('div');d.className='t-line '+cls;d.innerHTML=text;
+      tb().appendChild(d);tb().scrollTop=tb().scrollHeight;resolve();
+    },delay);
+  });
+}
+function printCmd(cmd){
+  const m=MISSIONS[S.missionIdx];
+  return print(`<span class="user">root</span><span class="at">@</span><span class="host">kali</span><span class="at">:</span><span class="path">~/htb/${m.name.toLowerCase()}</span><span class="dollar">$&nbsp;</span>${cmd}`,'cmd');
+}
+function printBlank(){return print('','blank');}
+function printProgress(label,duration=2000){
+  return new Promise(resolve=>{
+    const d=document.createElement('div');d.className='t-line t-progress';
+    const bw=document.createElement('span');bw.className='t-progress-bar';
+    const bf=document.createElement('div');bf.className='t-progress-fill';bf.style.width='0%';
+    bw.appendChild(bf);d.appendChild(document.createTextNode(label+' '));d.appendChild(bw);
+    const pct=document.createElement('span');pct.textContent=' 0%';d.appendChild(pct);
+    tb().appendChild(d);tb().scrollTop=tb().scrollHeight;
+    let p=0;const steps=40;
+    const iv=setInterval(()=>{
+      p+=100/steps; if(p>=100){p=100;clearInterval(iv);resolve();}
+      bf.style.width=Math.floor(p)+'%';pct.textContent=' '+Math.floor(p)+'%';
+      tb().scrollTop=tb().scrollHeight;
+    },duration/steps);
+  });
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function clearTerminal(){document.getElementById('terminal-body').innerHTML='';}
+
+// ── PHASE & LOOT ──────────────────────────────────────────────
+function setPhase(id,status){
+  ['phs-'+id,'dphs-'+id].forEach(pid=>{
+    const el=document.getElementById(pid); if(!el)return;
+    el.className='phase-status';
+    if(status==='active'){el.classList.add('ps-active');el.textContent='ACTIVE';}
+    else if(status==='done'){el.classList.add('ps-done');el.textContent='DONE';}
+    else if(status==='fail'){el.classList.add('ps-fail');el.textContent='FAIL';}
+    else{el.classList.add('ps-pending');el.textContent='PENDING';}
+  });
+}
+function addLoot(label,val,type=''){
+  ['loot-list','loot-list-d'].forEach(id=>{
+    const list=document.getElementById(id);if(!list)return;
+    const d=document.createElement('div');d.className='found-item';
+    d.innerHTML=`<div class="fi-label">${label}</div><div class="fi-val ${type}">${val}</div>`;
+    list.appendChild(d);
+  });
+}
+function notify(msg,type='success'){
+  const n=document.getElementById('notification');n.textContent=msg;n.className='show '+type;
+  clearTimeout(n._t);n._t=setTimeout(()=>n.className='',3000);
+}
+function updateScore(pts){
+  S.score+=pts;
+  ['score-val','score-val2'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent=S.score;});
+}
+function updateStatus(s){document.getElementById('sb-status').textContent=s;}
+function setActionBtns(ex,pr,fl){
+  ['btn-exploit','qa-exploit'].forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=!ex;});
+  ['btn-priv','qa-priv'].forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=!pr;});
+  ['btn-flag','qa-flag'].forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=!fl;});
+}
+
+// ── MISSION SELECT ────────────────────────────────────────────
+const DIFF_CLS=['diff-easy','diff-easy','diff-med','diff-med','diff-hard','diff-insane'];
+const DIFF_LBL=['EASY','EASY','MEDIUM','MEDIUM','HARD','INSANE'];
+
+function buildMissionCards(){
+  ['mission-list','mission-list-d'].forEach(cid=>{
+    const c=document.getElementById(cid);if(!c)return;
+    c.innerHTML='';
+    MISSIONS.forEach((m,i)=>{
+      const d=document.createElement('div');
+      d.className='mission-card'+(i===0?' active':'');
+      d.onclick=()=>{selectMission(i);closeMobilePanel();};
+      d.innerHTML=`<div class="m-pts">${m.pts}pts</div><div class="m-name">${m.name}</div><div class="m-ip">${m.ip}</div><div class="m-diff ${DIFF_CLS[i]}">${DIFF_LBL[i]}</div>`;
+      c.appendChild(d);
+    });
+  });
+}
+
+function selectMission(idx){
+  document.querySelectorAll('.mission-card').forEach((c,i)=>c.classList.toggle('active',i===idx));
+  S.missionIdx=idx;
+  const m=MISSIONS[idx];
+  document.getElementById('term-mission-name').textContent=m.name.toLowerCase();
+  document.getElementById('cur-path').textContent='~/htb/'+m.name.toLowerCase();
+  document.getElementById('sb-mission').textContent=m.name;
+  document.getElementById('sb-ip').textContent=m.ip;
+  resetAll(false);clearTerminal();
+  print(`[*] Mission: ${m.name} (${m.ip}) — ${m.os}`,'info');
+  print(`[*] CVE: ${m.cve} | Points: ${m.pts}`,'info');
+}
+
+// ── RESET ─────────────────────────────────────────────────────
+function resetAll(n=true){
+  S.reconDone=S.exploitDone=S.privescDone=S.flagsDone=S.running=false;
+  S.shells=S.creds=0;
+  ['recon','enum','exploit','priv','flag'].forEach(p=>setPhase(p,'pending'));
+  ['loot-list','loot-list-d'].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
+  ['sb-shells','sb-creds'].forEach(id=>document.getElementById(id).textContent='0');
+  document.getElementById('sb-session').textContent='---';
+  document.getElementById('active-session').textContent='0';
+  updateStatus('IDLE');setActionBtns(false,false,false);
+  if(n)notify('Session reset','warn');
+}
+
+// ── RECON ─────────────────────────────────────────────────────
+async function runRecon(){
+  if(S.running)return notify('Operation in progress...','warn');
+  if(S.reconDone)return notify('Recon already done','warn');
+  S.running=true;const m=MISSIONS[S.missionIdx];
+  setPhase('recon','active');updateStatus('SCANNING');
+  await printBlank();
+  await print('PHASE 1 — RECONNAISSANCE','section');await printBlank();
+  await printCmd('ping -c 1 '+m.ip);await sleep(200);
+  await print(`PING ${m.ip}: ttl=${m.os.includes('Windows')?128:64} time=42.3ms`,'out');await printBlank();
+  await printCmd(`nmap -sV -sC -p- --min-rate=5000 -oN nmap_full ${m.ip}`);
+  await printProgress('  Scanning ports',3000);await printBlank();
+  await print('PORT      STATE SERVICE       VERSION','info');
+  for(const s of m.services){await sleep(150);await print(`${(s.port+'/tcp').padEnd(12)} open  ${s.service.padEnd(14)} ${s.version}`,'out');addLoot('PORT '+s.port,s.service+' — '+s.version);}
+  await printBlank();await print('OS detection: '+m.os,'warn');await printBlank();
+  if(m.os.includes('Windows')&&m.services.some(s=>s.port===445)){
+    await printCmd('enum4linux -a '+m.ip);await printProgress('  SMB enumeration',1500);
+    await print('[+] Domain: '+m.name.toUpperCase(),'success');addLoot('Domain',m.name.toUpperCase());
+  }
+  if(m.services.some(s=>s.port===21)){await printCmd('ftp '+m.ip);await print('230 Login successful (anonymous).','success');}
+  setPhase('recon','done');setPhase('enum','done');
+  addLoot('VULN FOUND',m.vuln,'vuln');updateScore(5);
+  notify('✓ Recon complete! Exploit unlocked.','success');updateStatus('RECON DONE');
+  S.reconDone=true;S.running=false;setActionBtns(true,false,false);
+}
+
+// ── EXPLOIT ───────────────────────────────────────────────────
+async function runExploit(){
+  if(S.running)return notify('Operation in progress...','warn');
+  if(!S.reconDone)return notify('Run recon first!','warn');
+  if(S.exploitDone)return notify('Already exploited!','warn');
+  S.running=true;const m=MISSIONS[S.missionIdx];
+  setPhase('exploit','active');updateStatus('EXPLOITING');
+  await printBlank();await print('PHASE 2 — EXPLOITATION','section');await printBlank();
+  await printCmd('msfconsole -q');await sleep(300);
+  await print('       =[ metasploit v6.3.55-dev ]','info');
+  await print('+ -- --=[ 2390 exploits - 1235 auxiliary ]','dim');await printBlank();
+  await print('msf6 > use '+m.exploit,'cmd');await sleep(200);
+  await print('[*] Defaulting to generic/shell_reverse_tcp','warn');
+  await print('msf6 > set RHOSTS '+m.ip,'cmd');await print('RHOSTS => '+m.ip,'out');
+  await print('msf6 > set LHOST 10.10.14.23','cmd');await print('LHOST => 10.10.14.23','out');
+  await print('msf6 > run','cmd');await printBlank();
+  await printProgress('  Sending exploit payload',2500);await printBlank();
+  await print('[*] Started reverse TCP handler on 10.10.14.23:4444','info');await sleep(500);
+  await print('[+] Exploit successful!','success');await sleep(200);
+  await print(`[*] Shell session 1 opened (10.10.14.23:4444 -> ${m.ip}:${Math.floor(Math.random()*5000+40000)})`,'success');await printBlank();
+  const sp=m.os.includes('Windows')?'C:\\Windows\\System32>':m.user+'@'+m.name.toLowerCase()+':/$ ';
+  await print(sp+'whoami','warn');await sleep(200);await print(m.user,'success');
+  await print(sp+'hostname','warn');await sleep(150);await print(m.name,'out');await printBlank();
+  await print('[+] PTY shell spawned','success');
+  addLoot('SHELL USER',m.user,'cred');addLoot('SESSION','MSF Session 1 ('+m.ip+')');
+  S.shells=1;S.creds=1;
+  document.getElementById('sb-shells').textContent='1';document.getElementById('sb-creds').textContent='1';
+  document.getElementById('sb-session').textContent='Session 1 ('+m.user+')';document.getElementById('active-session').textContent='1';
+  setPhase('exploit','done');updateScore(10);
+  notify('✓ Shell obtained! Run PrivEsc.','success');updateStatus('SHELL');
+  S.exploitDone=true;S.running=false;setActionBtns(true,true,false);
+}
+
+// ── PRIVESC ───────────────────────────────────────────────────
+async function runPrivesc(){
+  if(S.running)return notify('Operation in progress...','warn');
+  if(!S.exploitDone)return notify('Get a shell first!','warn');
+  if(S.privescDone)return notify('Already rooted!','warn');
+  S.running=true;const m=MISSIONS[S.missionIdx];
+  setPhase('priv','active');updateStatus('PRIVESC');
+  await printBlank();await print('PHASE 3 — PRIVILEGE ESCALATION','section');await printBlank();
+  await print('[*] Method: '+m.privEscMethod,'info');await printBlank();
+  const isWin=m.os.includes('Windows');
+  if(isWin){
+    await print('C:\\Users\\'+m.user+'> whoami /priv','warn');await sleep(200);
+    await print('Privilege Name                 State','dim');await print('============================== ========','dim');
+    if(m.name==='BLACKFIELD')await print('SeBackupPrivilege              Enabled','success');
+    else await print('SeImpersonatePrivilege         Enabled','out');
+    await printBlank();
+  }else{
+    await printCmd('sudo -l');await sleep(200);await print('env_reset, mail_badpass','dim');
+    await printCmd('find / -perm -4000 2>/dev/null');await printProgress('  SUID search',1200);
+    await print('/usr/bin/nmap','success');await printBlank();
+  }
+  await printProgress('  Executing privesc technique',2500);await printBlank();
+  if(['FOREST','BLACKFIELD','ACTIVE','MONTEVERDE'].includes(m.name)){
+    await printCmd(`impacket-secretsdump -dc-ip ${m.ip} ${m.name.toUpperCase()}/${m.root}@${m.ip} -just-dc`);
+    await printProgress('  Dumping domain secrets',1800);
+    await print('[*] Dumping Domain Credentials','info');
+    await print('Administrator:500:aad3b435b51404ee:32693b11e6aa90eb43d32c72a07ceea6:::','success');
+    await printBlank();
+  }
+  await print('[+] Got Administrator hash','success');
+  await printCmd(`evil-winrm -i ${m.ip} -u Administrator -H '32693b11e6aa90eb43d32c72a07ceea6'`);
+  await sleep(400);await print('Info: Establishing connection...','info');await sleep(500);
+  await print('*Evil-WinRM* PS C:\\Users\\Administrator> whoami','warn');await sleep(200);await print(m.root,'success');
+  addLoot('ROOT/SYSTEM',m.root,'cred');
+  S.shells=2;S.creds=2;
+  document.getElementById('sb-shells').textContent='2';document.getElementById('sb-creds').textContent='2';
+  document.getElementById('sb-session').textContent='SYSTEM ('+m.root+')';document.getElementById('active-session').textContent='2';
+  setPhase('priv','done');updateScore(15);
+  notify('✓ Root/SYSTEM! Capture the flags!','success');updateStatus('ROOTED');
+  S.privescDone=true;S.running=false;setActionBtns(true,true,true);
+}
+
+// ── FLAG CAPTURE ──────────────────────────────────────────────
+async function captureFlags(){
+  if(S.running)return notify('Operation in progress...','warn');
+  if(!S.privescDone)return notify('Need root/SYSTEM first!','warn');
+  if(S.flagsDone)return notify('Already captured!','warn');
+  S.running=true;const m=MISSIONS[S.missionIdx];
+  setPhase('flag','active');updateStatus('FLAGS');
+  await printBlank();await print('PHASE 4 — FLAG CAPTURE','section');await printBlank();
+  const isWin=m.os.includes('Windows');
+  if(isWin)await print('*Evil-WinRM* PS C:\\> Get-ChildItem -Recurse -Filter "user.txt" | Get-Content','cmd');
+  else{await printCmd('find / -name user.txt 2>/dev/null');await sleep(150);await print('/home/'+m.user+'/user.txt','out');await printCmd('cat /home/'+m.user+'/user.txt');}
+  await sleep(400);await print('⚑ USER FLAG: '+m.userFlag,'success');addLoot('USER FLAG',m.userFlag,'flag');await printBlank();
+  if(isWin)await print('*Evil-WinRM* PS C:\\> Get-Content C:\\Users\\Administrator\\Desktop\\root.txt','cmd');
+  else await printCmd('cat /root/root.txt');
+  await sleep(400);await print('⚑ ROOT FLAG: '+m.rootFlag,'success');addLoot('ROOT FLAG',m.rootFlag,'flag');await printBlank();
+  await print('[*] Submitting flags...','info');await printProgress('  Uploading',800);await printBlank();
+  await print('[+] USER FLAG ACCEPTED ✓ (+'+Math.floor(m.pts/2)+' pts)','success');
+  await print('[+] ROOT FLAG ACCEPTED ✓ (+'+m.pts+' pts)','success');await printBlank();
+  await print('╔═══════════════════════════════╗','success');
+  await print('║     MACHINE PWNED! GG WP      ║','success');
+  await print('║  '+m.name.padEnd(29)+'║','success');
+  await print('╚═══════════════════════════════╝','success');
+  setPhase('flag','done');updateScore(m.pts+Math.floor(m.pts/2));
+  notify('🏆 Machine OWNED! +'+( m.pts+Math.floor(m.pts/2))+' pts','success');
+  updateStatus('PWNED ✓');S.flagsDone=true;S.running=false;
+}
+
+// ── AUTO HACK ─────────────────────────────────────────────────
+async function autoHack(){
+  if(S.running)return notify('Already running!','warn');
+  if(S.flagsDone)return notify('Machine already owned!','warn');
+  if(!S.reconDone){await runRecon();await sleep(400);}
+  if(!S.exploitDone){await runExploit();await sleep(400);}
+  if(!S.privescDone){await runPrivesc();await sleep(400);}
+  if(!S.flagsDone){await captureFlags();}
+}
+
+// ── MANUAL COMMANDS ───────────────────────────────────────────
+const CMDS={
+  help:async()=>print('Commands: help whoami ifconfig ls nmap hydra recon exploit privesc flags autohack score clear','info'),
+  whoami:async()=>print('root','success'),
+  id:async()=>print('uid=0(root) gid=0(root) groups=0(root)','out'),
+  ifconfig:async()=>{await print('tun0: inet 10.10.14.23  netmask 255.255.254.0','out');await print('eth0: inet 192.168.1.105  netmask 255.255.255.0','out');},
+  ls:async()=>{await print('nmap_full','out');await print('exploit.py','out');await print('loot/','out');},
+  nmap:async()=>{const m=MISSIONS[S.missionIdx];await printProgress('  Quick scan',1500);for(const s of m.services)await print(s.port+'/tcp open '+s.service,'out');},
+  hydra:async()=>{const m=MISSIONS[S.missionIdx];await print('[INFO] Brute-forcing '+m.ip+':22','info');await printProgress('  Hydra',2500);await print('[22][ssh] '+m.ip+' login:'+m.user+' password:Password123','success');addLoot('CREDS',m.user+':Password123','cred');S.creds++;document.getElementById('sb-creds').textContent=S.creds;},
+  clear:()=>clearTerminal(),
+  recon:()=>runRecon(),exploit:()=>runExploit(),privesc:()=>runPrivesc(),flags:()=>captureFlags(),autohack:()=>autoHack(),
+  score:async()=>print('Score: '+S.score+' pts','success'),
+};
+document.getElementById('cmd-input').addEventListener('keydown',async e=>{
+  if(e.key!=='Enter')return;
+  const raw=e.target.value.trim();e.target.value='';if(!raw)return;
+  await printCmd(raw);
+  const cmd=raw.toLowerCase().split(' ')[0];
+  if(CMDS[cmd])await CMDS[cmd](raw);
+  else await print('bash: '+cmd+': command not found','err');
+});
+
+// ── INIT ─────────────────────────────────────────────────────
+function initApp(){
+  buildMissionCards();startClock();selectMission(0);
+  document.getElementById('terminal-body').addEventListener('click',()=>document.getElementById('cmd-input').focus());
+  setTimeout(async()=>{
+    await print('UniMatrix Hacker Simulator v2.1 — Responsive Edition','section');
+    await print("Type 'help' for commands or press AUTO / AUTO-HACK to begin",'info');
+    await print('VPN: 10.10.14.23 → HTB Network [CONNECTED]','success');
+    await printBlank();
+  },100);
+}
+
+initMatrixRain();runSplash();
+</script>
+</body>
+</html>
